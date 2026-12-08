@@ -19,6 +19,7 @@ This is the Unreal Engine SDK of Adjust™. You can read more about Adjust™ at
    * [User attribution](#user-attribution)
       * [Attribution callback](#attribution-callback)
       * [Get user attribution](#attribution-getter)
+      * [Cost data in attribution](#cost-data)
    * [Preinstalled apps](#preinstalled-apps)
       * [Preinstall tracking](#preinstall-tracking)
       * [Default link token](#preinstall-default-link)
@@ -34,6 +35,8 @@ This is the Unreal Engine SDK of Adjust™. You can read more about Adjust™ at
       * [Manage Facebook Limited Data Use](#facebook-limited-data-use)
       * [Provide consent data to Google (Digital Markets Act compliance)](#digital-markets-act)
       * [Update partner sharing settings](#partner-sharing-settings)
+      * [Get third-party sharing settings](#tps-settings-getter)
+      * [Third-party sharing settings changed callback](#tps-settings-changed)
       * [Consent measurement for specific users](#measurement-consent)
       * [COPPA compliance](#coppa-compliance)
       * [Play Store kids apps](#play-store-kids-apps)
@@ -45,6 +48,7 @@ This is the Unreal Engine SDK of Adjust™. You can read more about Adjust™ at
       * [Link resolution](#link-resolution)
       * [Get last deeplink](#get-last-deeplink)
       * [Handling deeplinks with referrer](#deeplink-referrer)
+      * [Deferred deep linking with LinkMe](#linkme)
    * [App Tracking Transparency](#app-tracking-transparency)
       * [ATT authorization wrapper](#att-wrapper)
       * [Get current authorization status](#att-status-getter)
@@ -53,6 +57,7 @@ This is the Unreal Engine SDK of Adjust™. You can read more about Adjust™ at
    * [SKAdNetwork and conversion values](#skan-framework)
       * [Disable SKAdNetwork communication](#skan-disable)
       * [Set up direct install postbacks](#skan-postbacks)
+      * [Update conversion value](#skan-update-conversion-value)
       * [SKAdNetwork conversion value updated callback](#skan-conversion-value-updated)
    * [Record ad revenue information](#adrevenue-recording)
       * [Ad revenue amount](#adrevenue-amount)
@@ -62,13 +67,19 @@ This is the Unreal Engine SDK of Adjust™. You can read more about Adjust™ at
       * [Ad impressions count](#adrevenue-impressions)
       * [Ad revenue callback parameters](#adrevenue-callback-params)
       * [Ad revenue partner parameters](#adrevenue-partner-params)
+      * [Send ad revenue](#adrevenue-send)
    * [Device IDs](#device-ids)
       * [iOS advertising identifier](#idfa)
       * [iOS identifier for vendors](#idfv)
       * [Google Play Services advertising identifier](#gps-adid)
       * [Amazon advertising identifier](#fire-adid)
       * [Adjust device identifier](#adid)
+      * [Disable device IDs reading](#disable-device-ids)
+      * [Read device IDs only once](#device-ids-once)
+      * [Disable IDFA and IDFV reading](#disable-idfa-idfv)
+      * [Disable app set ID reading](#disable-app-set-id)
    * [Session and event callbacks](#session-event-callbacks)
+   * [Remote triggers](#remote-triggers)
    * [Disable the SDK](#disable-sdk)
    * [Offline mode](#offline-mode)
    * [Sending from background](#background-sending)
@@ -81,6 +92,8 @@ This is the Unreal Engine SDK of Adjust™. You can read more about Adjust™ at
    * [Facebook App ID](#fb-app-id)
    * [Purchase verification](#purchase-verification)
    * [Subscription tracking](#subscription-tracking)
+   * [Get SDK version](#sdk-version)
+   * [Getters in Blueprints](#blueprint-getters)
 * [License](#license)
 
 ## <a id="basic-integration"></a>Basic integration
@@ -333,6 +346,15 @@ UAdjust::GetAttributionWithTimeout(5000, [](const FAdjustAttribution& Attributio
 
 **Note**: Information about current attribution is available after app installation has been recorded by the Adjust backend and the attribution callback has been initially triggered. From that moment on, the Adjust SDK has information about a user's attribution and you can access it with this method. So, **it is not possible** to access a user's attribution value before the SDK has been initialised and an attribution callback has been triggered.
 
+### <a id="cost-data"></a>Cost data in attribution
+
+By default, the attribution doesn't contain cost data. If you want the `CostType`, `CostAmount` and `CostCurrency` fields of `FAdjustAttribution` to be filled, set the `IsCostDataInAttributionEnabled` field of your `FAdjustConfig` structure to `true`:
+
+```cpp
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
+bool IsCostDataInAttributionEnabled = false;
+```
+
 ### <a id="preinstalled-apps"></a>Preinstalled apps
 
 You can use the Adjust SDK to record activity from apps that came preinstalled on a user's device. This enables you to attribute these users to a custom defined campaign link instead to an organic one.
@@ -370,7 +392,7 @@ Some parameters are saved to be sent in every session, event, ad revenue and sub
 
 ### <a id="session-callback-parameters"></a>Session callback parameters
 
-You can save the same callback parameters that are registered for [events](#callback-parameters) to be sent in every event or session of the Adjust SDK.
+You can save the same callback parameters that are registered for [events](#event-callback-params) to be sent in every event or session of the Adjust SDK.
 
 The global callback parameters have a similar interface to the event callback parameters. Instead of adding the key and its value to an event, it's added through a call to the `AddGlobalCallbackParameter` method of the `UAdjust` class.
 
@@ -397,7 +419,7 @@ static void RemoveGlobalCallbackParameters();
 
 ### <a id="global-partner-params"></a>Global partner parameters
 
-In the same way that there are [global callback parameters](#session-callback-params) that are sent for every event or session of the Adjust SDK, there are also global partner parameters.
+In the same way that there are [global callback parameters](#global-callback-params) that are sent for every event or session of the Adjust SDK, there are also global partner parameters.
 
 These will be transmitted to network partners, for the integrations that have been activated in your Adjust [dashboard](https://dash.adjust.com).
 
@@ -645,6 +667,42 @@ adjustThirdPartySharing.PartnerSharingSettings.Add("PartnerA", PartnerSettings);
 
 UAdjust::TrackThirdPartySharing(adjustThirdPartySharing);
 ```
+
+### <a id="tps-settings-getter"></a>Get third-party sharing settings
+
+To read the third-party sharing settings that the Adjust backend has for the user, call the `GetThirdPartySharingSettingsWithTimeout` method of the `UAdjust` class. The callback gets an `FAdjustThirdPartySharingResult` structure. Its `ThirdPartySharingSettingsJson` field holds the settings as a JSON string, and it is empty if the settings couldn't be read within the given timeout.
+
+```cpp
+// C++-only method with timeout and lambda callback
+static void GetThirdPartySharingSettingsWithTimeout(int32 TimeoutInMilliseconds, TFunction<void(const FAdjustThirdPartySharingResult&)> Callback);
+```
+
+**Example usage:**
+
+```cpp
+UAdjust::GetThirdPartySharingSettingsWithTimeout(5000, [](const FAdjustThirdPartySharingResult& Result) {
+    if (Result.ThirdPartySharingSettingsJson.IsEmpty()) {
+        UE_LOG(LogTemp, Warning, TEXT("Third-party sharing settings are not available"));
+    } else {
+        UE_LOG(LogTemp, Log, TEXT("Third-party sharing settings: %s"), *Result.ThirdPartySharingSettingsJson);
+    }
+});
+```
+
+### <a id="tps-settings-changed"></a>Third-party sharing settings changed callback
+
+To be notified whenever the third-party sharing settings of the user change, bind to the `OnThirdPartySharingSettingsChangedDelegate` of your `UAdjustDelegates` instance:
+
+```cpp
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnThirdPartySharingSettingsChangedDelegate, const FAdjustThirdPartySharingResult&, ThirdPartySharingResult);
+
+// ...
+
+UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
+FOnThirdPartySharingSettingsChangedDelegate OnThirdPartySharingSettingsChangedDelegate;
+```
+
+The `ThirdPartySharingSettingsJson` field of `FAdjustThirdPartySharingResult` holds the new settings as a JSON string.
 
 ### <a id="measurement-consent"></a>Consent measurement for specific users
 
@@ -905,6 +963,19 @@ adjustDeeplink.Referrer = TEXT("https://example.com/referrer");
 UAdjust::ProcessDeeplink(adjustDeeplink);
 ```
 
+### <a id="linkme"></a>Deferred deep linking with LinkMe
+
+> Note: This feature is iOS only.
+
+With [LinkMe](https://help.adjust.com/en/article/linkme), the Adjust SDK can read the deferred deep link from the device pasteboard. To use it, enable LinkMe for your app in the Adjust dashboard and set the `IsLinkMeEnabled` field of your `FAdjustConfig` structure to `true`:
+
+```cpp
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
+bool IsLinkMeEnabled = false;
+```
+
+The deep link is then delivered through the [deferred deep linking callback](#deeplinking-deferred).
+
 ### <a id="app-tracking-transparency"></a>App Tracking Transparency
 
 > Note: This feature is iOS only.
@@ -1059,6 +1130,27 @@ To set up direct install postbacks, you need to add the Adjust callback URL to y
 
 > See also: See Apple's guide on [Configuring an Advertised App](https://developer.apple.com/documentation/storekit/skadnetwork/configuring_an_advertised_app) for more information.
 
+### <a id="skan-update-conversion-value"></a>Update conversion value
+
+> Note: This feature is iOS only.
+
+If you manage SKAdNetwork conversion values yourself, call the `UpdateSkanConversionValue` method of the `UAdjust` class. Pass the fine conversion value, the coarse value (`"low"`, `"medium"` or `"high"`) and whether the conversion window should be locked. The callback gets an error message, which is empty if the update succeeded.
+
+```cpp
+// C++-only method with lambda callback
+static void UpdateSkanConversionValue(int ConversionValue, const FString& CoarseValue, bool LockWindow, TFunction<void(const FString&)> Callback);
+```
+
+**Example usage:**
+
+```cpp
+UAdjust::UpdateSkanConversionValue(6, TEXT("medium"), false, [](const FString& Error) {
+    if (!Error.IsEmpty()) {
+        UE_LOG(LogTemp, Warning, TEXT("SKAdNetwork conversion value update failed: %s"), *Error);
+    }
+});
+```
+
 ### <a id="skan-conversion-value-updated"></a>SKAdNetwork conversion value updated callback
 
 > Note: This feature is iOS only.
@@ -1202,6 +1294,27 @@ UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
 TMap<FString, FString> PartnerParameters;
 ```
 
+### <a id="adrevenue-send"></a>Send ad revenue
+
+Once the fields are set, send the ad revenue by calling the `TrackAdRevenue` method of the `UAdjust` class:
+
+```cpp
+UFUNCTION(BlueprintCallable, Category = "Adjust")
+static void TrackAdRevenue(const FAdjustAdRevenue& AdRevenue);
+```
+
+**Example usage:**
+
+```cpp
+FAdjustAdRevenue AdRevenue;
+AdRevenue.Source = TEXT("applovin_max_sdk");
+AdRevenue.Revenue = 1.0;
+AdRevenue.Currency = TEXT("EUR");
+AdRevenue.AdImpressionsCount = 1;
+
+UAdjust::TrackAdRevenue(AdRevenue);
+```
+
 ### <a id="device-ids"></a>Device IDs
 
 The Adjust SDK contains helper methods that return device information. Use these methods to add details to your callbacks and improve your reporting.
@@ -1335,6 +1448,49 @@ UAdjust::GetAdidWithTimeout(5000, [](const FString& Adid) {
 
 **Note**: Information about the **adid** is available after app installation has been recorded by the Adjust backend. From that moment on, the Adjust SDK has information about the device **adid** and you can access it with this method. So, **it is not possible** to access the **adid** value before the SDK has been initialised and installation of your app has been successfully recorded.
 
+### <a id="disable-device-ids"></a>Disable device IDs reading
+
+To stop the Adjust SDK from reading any device IDs, set the `IsDeviceIdsReadingEnabled` field of your `FAdjustConfig` structure to `false`:
+
+```cpp
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
+bool IsDeviceIdsReadingEnabled = true;
+```
+
+### <a id="device-ids-once"></a>Read device IDs only once
+
+By default, the Adjust SDK reads device IDs whenever it needs them. If you want the SDK to read them only once, set the `IsDeviceIdsReadingOnceEnabled` field of your `FAdjustConfig` structure to `true`:
+
+```cpp
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
+bool IsDeviceIdsReadingOnceEnabled = false;
+```
+
+### <a id="disable-idfa-idfv"></a>Disable IDFA and IDFV reading
+
+> Note: This feature is iOS only.
+
+To stop the Adjust SDK from reading the IDFA or the IDFV, set the `IsIdfaReadingEnabled` or the `IsIdfvReadingEnabled` field of your `FAdjustConfig` structure to `false`:
+
+```cpp
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
+bool IsIdfaReadingEnabled = true;
+
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
+bool IsIdfvReadingEnabled = true;
+```
+
+### <a id="disable-app-set-id"></a>Disable app set ID reading
+
+> Note: This feature is Android only.
+
+To stop the Adjust SDK from reading the app set ID, set the `IsAppSetIdReadingEnabled` field of your `FAdjustConfig` structure to `false`:
+
+```cpp
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
+bool IsAppSetIdReadingEnabled = true;
+```
+
 ### <a id="session-event-callbacks"></a>Session and event callbacks
 
 You can register a callback to be notified of successful and failed recorded events and/or sessions.
@@ -1465,6 +1621,45 @@ UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust")
 bool WillRetry;       // Indicates there will be an attempt to resend the package at a later time.
 ```
 
+### <a id="remote-triggers"></a>Remote triggers
+
+The Adjust backend can send remote triggers to your app together with any response. To receive them, bind to the `OnRemoteTriggerDelegate` of your `UAdjustDelegates` instance:
+
+```cpp
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRemoteTriggerDelegate, const FAdjustRemoteTrigger&, RemoteTrigger);
+
+// ...
+
+UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
+FOnRemoteTriggerDelegate OnRemoteTriggerDelegate;
+```
+
+**Important:** Bind the delegate **before** you call `InitSdk`. The SDK tells the Adjust backend that your app handles remote triggers only if this delegate is bound when `InitSdk` is called.
+
+Each remote trigger is delivered as an `FAdjustRemoteTrigger` structure:
+
+```cpp
+// the label identifying the type of the remote trigger
+UPROPERTY(BlueprintReadOnly, Category = "Adjust")
+FString Label;
+
+// the remote trigger payload as a JSON string
+UPROPERTY(BlueprintReadOnly, Category = "Adjust")
+FString Payload = TEXT("{}");
+```
+
+**Example usage:**
+
+```cpp
+void AMyGameMode::OnRemoteTrigger(const FAdjustRemoteTrigger& RemoteTrigger)
+{
+    UE_LOG(LogTemp, Log, TEXT("Remote trigger: %s %s"), *RemoteTrigger.Label, *RemoteTrigger.Payload);
+}
+
+// In BeginPlay or similar, before UAdjust::InitSdk:
+AdjustDelegatesInstance->OnRemoteTriggerDelegate.AddDynamic(this, &AMyGameMode::OnRemoteTrigger);
+```
+
 ### <a id="disable-sdk"></a>Disable the SDK
 
 You can disable the Adjust SDK from recording any activity by invoking the method `Disable` of the `UAdjust` class. This setting is **remembered between sessions**.
@@ -1552,7 +1747,7 @@ FString ExternalDeviceId;
 
 > **Important**: You need to make sure this ID is **unique to the user or device** depending on your use-case. Using the same ID across different users or devices could lead to duplicated data. Talk to your Adjust representative for more information.
 
-If you want to use the external device ID in your business analytics, you can pass it as a session callback parameter. See the section on [session callback parameters](#session-callback-params) for more information.
+If you want to use the external device ID in your business analytics, you can pass it as a session callback parameter. See the section on [session callback parameters](#global-callback-params) for more information.
 
 You can import existing external device IDs into Adjust. This ensures that the backend matches future data to your existing device records. If you want to do this, please contact your Adjust representative.
 
@@ -1965,6 +2160,47 @@ UAdjust::TrackPlayStoreSubscription(Subscription);
 UFUNCTION(BlueprintCallable, Category = "Adjust")
 static void TrackPlayStoreSubscription(const FAdjustPlayStoreSubscription& Subscription);
 ```
+
+### <a id="sdk-version"></a>Get SDK version
+
+To get the version of the Adjust SDK, call the `GetSdkVersion` method of the `UAdjust` class. The version looks like `unreal5.8.0@ios5.8.2`: the Unreal SDK version, followed by the version of the native SDK it runs on.
+
+```cpp
+// C++-only method with lambda callback
+static void GetSdkVersion(TFunction<void(const FString&)> Callback);
+```
+
+**Example usage:**
+
+```cpp
+UAdjust::GetSdkVersion([](const FString& SdkVersion) {
+    UE_LOG(LogTemp, Log, TEXT("Adjust SDK version: %s"), *SdkVersion);
+});
+```
+
+### <a id="blueprint-getters"></a>Getters in Blueprints
+
+The getter methods with a lambda callback described above are C++ only. Each of them also has a Blueprint version without the callback parameter, which delivers its result through a delegate of your `UAdjustDelegates` instance:
+
+| Method                                                                 | Delegate                                      |
+|------------------------------------------------------------------------|-----------------------------------------------|
+| `IsEnabled`                                                            | `OnIsEnabledDelegate`                         |
+| `GetAdid`, `GetAdidWithTimeout`                                        | `OnAdidGetterDelegate`                        |
+| `GetAttribution`, `GetAttributionWithTimeout`                          | `OnAttributionGetterDelegate`                 |
+| `GetThirdPartySharingSettingsWithTimeout`                              | `OnThirdPartySharingSettingsGetterDelegate`   |
+| `GetLastDeeplink`                                                      | `OnLastDeeplinkGetterDelegate`                |
+| `ProcessAndResolveDeeplink`                                            | `OnDeeplinkResolutionDelegate`                |
+| `ResolveLink`                                                          | `OnLinkResolutionDelegate`                    |
+| `GetSdkVersion`                                                        | `OnSdkVersionGetterDelegate`                  |
+| `VerifyAppStorePurchase`, `VerifyAndTrackAppStorePurchase` (iOS)       | `OnPurchaseVerificationFinishedDelegate`      |
+| `VerifyPlayStorePurchase`, `VerifyAndTrackPlayStorePurchase` (Android) | `OnPurchaseVerificationFinishedDelegate`      |
+| `GetIdfa` (iOS)                                                        | `OnIdfaGetterDelegate`                        |
+| `GetIdfv` (iOS)                                                        | `OnIdfvGetterDelegate`                        |
+| `GetAppTrackingAuthorizationStatus` (iOS)                              | `OnAuthorizationStatusGetterDelegate`         |
+| `RequestAppTrackingAuthorization` (iOS)                                | `OnRequestTrackingAuthorizationDelegate`      |
+| `UpdateSkanConversionValue` (iOS)                                      | `OnUpdateSkanConversionValueDelegate`         |
+| `GetGoogleAdId` (Android)                                              | `OnGoogleAdIdGetterDelegate`                  |
+| `GetAmazonAdId` (Android)                                              | `OnAmazonAdIdGetterDelegate`                  |
 
 ## <a id="license"></a>License
 
