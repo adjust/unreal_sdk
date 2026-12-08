@@ -12,8 +12,19 @@
 #import "../Native/ADJEventFailure.h"
 #import "../Native/ADJSessionSuccess.h"
 #import "../Native/ADJSessionFailure.h"
+#import "../Native/ADJRemoteTrigger.h"
+#import "../Native/ADJThirdPartySharingResult.h"
 
 @implementation AdjustSdkDelegate
+
+// the native SDK adds a parameter to its requests when the delegate implements adjustRemoteTriggerReceived:,
+// so the delegate reports it only when a remote trigger callback is set
+- (BOOL)respondsToSelector:(SEL)aSelector {
+    if (aSelector == @selector(adjustRemoteTriggerReceived:)) {
+        return _remoteTriggerCallback != nil;
+    }
+    return [super respondsToSelector:aSelector];
+}
 
 - (void)adjustAttributionChanged:(ADJAttribution *)attribution {
     if (_attributionCallback == nil) {
@@ -239,6 +250,59 @@
     AsyncTask(ENamedThreads::GameThread, [conversionDataMap, callback]() {
         if (callback) {
             callback(conversionDataMap);
+        }
+    });
+}
+
+- (void)adjustRemoteTriggerReceived:(nonnull ADJRemoteTrigger *)remoteTrigger {
+    if (_remoteTriggerCallback == nil || remoteTrigger == nil) {
+        return;
+    }
+
+    FString label;
+    if (remoteTrigger.label != nil) {
+        label = FString(UTF8_TO_TCHAR([remoteTrigger.label UTF8String]));
+    }
+    FString payload = TEXT("{}");
+    if (remoteTrigger.payload != nil && [NSJSONSerialization isValidJSONObject:remoteTrigger.payload]) {
+        NSData *dataPayload = [NSJSONSerialization dataWithJSONObject:remoteTrigger.payload options:0 error:nil];
+        if (dataPayload != nil) {
+            NSString *stringPayload = [[NSString alloc] initWithData:dataPayload encoding:NSUTF8StringEncoding];
+            if (stringPayload != nil) {
+                payload = FString(UTF8_TO_TCHAR([stringPayload UTF8String]));
+            }
+        }
+    }
+
+    auto callback = _remoteTriggerCallback;
+    AsyncTask(ENamedThreads::GameThread, [label, payload, callback]() {
+        FAdjustRemoteTrigger ueRemoteTrigger;
+        ueRemoteTrigger.Label = label;
+        ueRemoteTrigger.Payload = payload;
+
+        if (callback) {
+            callback(ueRemoteTrigger);
+        }
+    });
+}
+
+- (void)adjustThirdPartySharingSettingsChanged:(nullable ADJThirdPartySharingResult *)thirdPartySharingResult {
+    if (_thirdPartySharingSettingsChangedCallback == nil) {
+        return;
+    }
+
+    FString thirdPartySharingSettingsJson;
+    if (thirdPartySharingResult != nil && thirdPartySharingResult.thirdPartySharingSettingsJson != nil) {
+        thirdPartySharingSettingsJson = FString(UTF8_TO_TCHAR([thirdPartySharingResult.thirdPartySharingSettingsJson UTF8String]));
+    }
+
+    auto callback = _thirdPartySharingSettingsChangedCallback;
+    AsyncTask(ENamedThreads::GameThread, [thirdPartySharingSettingsJson, callback]() {
+        FAdjustThirdPartySharingResult ueThirdPartySharingResult;
+        ueThirdPartySharingResult.ThirdPartySharingSettingsJson = thirdPartySharingSettingsJson;
+
+        if (callback) {
+            callback(ueThirdPartySharingResult);
         }
     });
 }

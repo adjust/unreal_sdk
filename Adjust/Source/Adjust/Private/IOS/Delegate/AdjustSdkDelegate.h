@@ -15,6 +15,8 @@
 #import "../../../Public/AdjustEventSuccess.h"
 #import "../../../Public/AdjustEventFailure.h"
 #import "../../../Public/AdjustSkanConversionDataMap.h"
+#import "../../../Public/AdjustRemoteTrigger.h"
+#import "../../../Public/AdjustThirdPartySharingResult.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -27,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) void (*eventFailureCallback)(FAdjustEventFailure eventFailure);
 @property (nonatomic) void (*deferredDeeplinkCallback)(FString deeplink);
 @property (nonatomic) void (*skanConversionValueUpdatedCallback)(FAdjustSkanConversionDataMap conversionData);
+@property (nonatomic) void (*remoteTriggerCallback)(FAdjustRemoteTrigger remoteTrigger);
+@property (nonatomic) void (*thirdPartySharingSettingsChangedCallback)(FAdjustThirdPartySharingResult thirdPartySharingResult);
 @property (assign) BOOL shouldOpenDeferredDeeplink;
 
 @end

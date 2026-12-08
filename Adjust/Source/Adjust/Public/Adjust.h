@@ -20,6 +20,7 @@
 #include "AdjustAppStoreSubscription.h"
 #include "AdjustPlayStoreSubscription.h"
 #include "AdjustPurchaseVerificationResult.h"
+#include "AdjustThirdPartySharingResult.h"
 #include "Adjust.generated.h"
 
 UCLASS()
@@ -103,6 +104,9 @@ class ADJUST_API UAdjust : public UBlueprintFunctionLibrary
     static void GetAttributionWithTimeout(int32 TimeoutInMilliseconds);
 
     UFUNCTION(BlueprintCallable, Category = "Adjust")
+    static void GetThirdPartySharingSettingsWithTimeout(int32 TimeoutInMilliseconds);
+
+    UFUNCTION(BlueprintCallable, Category = "Adjust")
     static void GetLastDeeplink();
 
     UFUNCTION(BlueprintCallable, Category = "Adjust")
@@ -174,6 +178,7 @@ class ADJUST_API UAdjust : public UBlueprintFunctionLibrary
     static void GetAdidWithTimeout(int32 TimeoutInMilliseconds, TFunction<void(const FString&)> Callback);
     static void GetAttribution(TFunction<void(const FAdjustAttribution&)> Callback);
     static void GetAttributionWithTimeout(int32 TimeoutInMilliseconds, TFunction<void(const FAdjustAttribution&)> Callback);
+    static void GetThirdPartySharingSettingsWithTimeout(int32 TimeoutInMilliseconds, TFunction<void(const FAdjustThirdPartySharingResult&)> Callback);
     static void GetLastDeeplink(TFunction<void(const FString&)> Callback);
     static void GetSdkVersion(TFunction<void(const FString&)> Callback);
     static void IsEnabled(TFunction<void(bool)> Callback);
