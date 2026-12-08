@@ -71,6 +71,7 @@ private:
     void adidGetter();
     void adidGetterWithTimeout();
     void attributionGetterWithTimeout();
+    void tpsSettingsGetter();
     void idfaGetter();
     void idfvGetter();
     void googleAdIdGetter();

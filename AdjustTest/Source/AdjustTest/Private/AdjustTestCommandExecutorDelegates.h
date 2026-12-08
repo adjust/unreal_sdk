@@ -70,6 +70,12 @@ public:
     UFUNCTION()
     void OnDeferredDeeplink(const FString& Deeplink);
 
+    UFUNCTION()
+    void OnRemoteTrigger(const FAdjustRemoteTrigger& RemoteTrigger);
+
+    UFUNCTION()
+    void OnThirdPartySharingSettingsChanged(const FAdjustThirdPartySharingResult& ThirdPartySharingResult);
+
     // callback data
     FString testCallbackId;
     FString localBasePath;
@@ -83,4 +89,6 @@ public:
     bool shouldSendEventFailureCallback = false;
     bool shouldSendDeferredDeeplinkCallback = false;
     bool shouldSendSkanCallback = false;
+    bool shouldSendRemoteTriggerCallback = false;
+    bool shouldSendThirdPartySharingSettingsChangedCallback = false;
 };
