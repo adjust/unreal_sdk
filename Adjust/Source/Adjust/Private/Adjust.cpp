@@ -675,7 +675,7 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
                                                  suppressLogLevel:allowSuppressLevel];
 
     // SDK prefix
-    [adjustConfig setSdkPrefix:@"unreal5.5.0"];
+    [adjustConfig setSdkPrefix:@"unreal5.8.0"];
 
     // log level
     [adjustConfig setLogLevel:logLevel];
@@ -883,7 +883,7 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
     Env->DeleteLocalRef(jEnvironment);
 
     // SDK prefix
-    const char* cstrSdkPrefix = "unreal5.5.0";
+    const char* cstrSdkPrefix = "unreal5.8.0";
     jstring jSdkPrefix = Env->NewStringUTF(cstrSdkPrefix);
     jmethodID jmidAdjustConfigSetSdkPrefix = Env->GetMethodID(jcslAdjustConfig, "setSdkPrefix", "(Ljava/lang/String;)V");
     Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigSetSdkPrefix, jSdkPrefix);
@@ -1948,7 +1948,7 @@ void UAdjust::GetSdkVersion()
 {
 #if PLATFORM_IOS
     FString Separator = FString(UTF8_TO_TCHAR("@"));
-    FString SdkPrefix = FString(UTF8_TO_TCHAR("unreal5.5.0"));
+    FString SdkPrefix = FString(UTF8_TO_TCHAR("unreal5.8.0"));
     [Adjust sdkVersionWithCompletionHandler:^(NSString * _Nullable sdkVersion) {
         FString fsSdkVersion = SdkPrefix + Separator + FString(UTF8_TO_TCHAR([sdkVersion UTF8String]));
         AsyncTask(ENamedThreads::GameThread, [fsSdkVersion]() {
@@ -1971,7 +1971,7 @@ void UAdjust::GetSdkVersion()
         return;
     }
     jmethodID jmidUeSdkVersionGetterCallbackInit = Env->GetMethodID(jcslUeSdkVersionGetterCallback, "<init>", "(Lcom/epicgames/unreal/GameActivity;Ljava/lang/String;)V");
-    jstring jSdkPrefix = Env->NewStringUTF("unreal5.5.0");
+    jstring jSdkPrefix = Env->NewStringUTF("unreal5.8.0");
     jobject joSdkVersionGetterCallbackProxy = Env->NewObject(jcslUeSdkVersionGetterCallback, jmidUeSdkVersionGetterCallbackInit, FJavaWrapper::GameActivityThis, jSdkPrefix);
     if (joSdkVersionGetterCallbackProxy == nullptr) {
         Env->DeleteLocalRef(jSdkPrefix);
