@@ -1,0 +1,23 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.8",
+    "Category": "",
+    "Description": "Adjust SDK example app",
+    "Modules": [
+        {
+            "Name": "AdjustExample",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ],
+    "Plugins": [
+        {
+            "Name": "Adjust",
+            "Enabled": true
+        }
+    ],
+    "TargetPlatforms": [
+        "Android",
+        "IOS"
+    ]
+}

@@ -17,6 +17,8 @@
 #include "AdjustEventFailure.h"
 #include "AdjustPurchaseVerificationResult.h"
 #include "AdjustSkanConversionDataMap.h"
+#include "AdjustRemoteTrigger.h"
+#include "AdjustThirdPartySharingResult.h"
 #include "AdjustDelegates.generated.h"
 
 // subscription multiplatform delegates
@@ -26,6 +28,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSessionFailureDelegate, const FAd
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEventSuccessDelegate, const FAdjustEventSuccess&, EventSuccess);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEventFailureDelegate, const FAdjustEventFailure&, EventFailure);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDeferredDeeplinkDelegate, const FString&, Deeplink);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRemoteTriggerDelegate, const FAdjustRemoteTrigger&, RemoteTrigger);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnThirdPartySharingSettingsChangedDelegate, const FAdjustThirdPartySharingResult&, ThirdPartySharingResult);
 // subscription ios delegates
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSkanConversionValueUpdatedDelegate, const FAdjustSkanConversionDataMap&, ConversionData);
 
@@ -38,6 +42,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDeeplinkResolutionDelegate, const
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLinkResolutionDelegate, const FString&, ResolvedLink);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSdkVersionGetterDelegate, const FString&, SdkVersion);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPurchaseVerificationFinishedDelegate, const FAdjustPurchaseVerificationResult&, VerificationResult);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnThirdPartySharingSettingsGetterDelegate, const FAdjustThirdPartySharingResult&, ThirdPartySharingResult);
 // one-time ios delegates
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIdfaGetterDelegate, const FString&, Idfa);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIdfvGetterDelegate, const FString&, Idfv);
@@ -77,6 +82,13 @@ public:
     UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
     FOnDeferredDeeplinkDelegate OnDeferredDeeplinkDelegate;
 
+    // the SDK asks the backend for remote triggers only if this delegate is bound when InitSdk is called
+    UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
+    FOnRemoteTriggerDelegate OnRemoteTriggerDelegate;
+
+    UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
+    FOnThirdPartySharingSettingsChangedDelegate OnThirdPartySharingSettingsChangedDelegate;
+
     // subscription ios delegates
 
     UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
@@ -107,6 +119,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
     FOnPurchaseVerificationFinishedDelegate OnPurchaseVerificationFinishedDelegate;
+
+    UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
+    FOnThirdPartySharingSettingsGetterDelegate OnThirdPartySharingSettingsGetterDelegate;
 
     // one-time ios delegates
 

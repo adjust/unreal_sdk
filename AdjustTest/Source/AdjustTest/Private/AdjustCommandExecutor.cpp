@@ -103,6 +103,8 @@ void AdjustCommandExecutor::executeCommand(Command *cmd) {
         this->adidGetterWithTimeout();
     } else if (cmd->methodName == "attributionGetterWithTimeout") {
         this->attributionGetterWithTimeout();
+    } else if (cmd->methodName == "tpsSettingsGetter") {
+        this->tpsSettingsGetter();
     } else if (cmd->methodName == "idfaGetter") {
         this->idfaGetter();
     } else if (cmd->methodName == "idfvGetter") {
@@ -385,6 +387,22 @@ void AdjustCommandExecutor::config() {
         }
     }
 
+    if (this->command->containsParameter(std::string("deviceIdsReadingEnabled"))) {
+        std::string deviceIdsReadingEnabledString = this->command->getFirstParameterValue(std::string("deviceIdsReadingEnabled"));
+        bool deviceIdsReadingEnabled = (deviceIdsReadingEnabledString == "true");
+        if (!deviceIdsReadingEnabled) {
+            adjustConfig->IsDeviceIdsReadingEnabled = false;
+        }
+    }
+
+    if (this->command->containsParameter(std::string("fbIdReadingEnabled"))) {
+        std::string fbIdReadingEnabledString = this->command->getFirstParameterValue(std::string("fbIdReadingEnabled"));
+        bool fbIdReadingEnabled = (fbIdReadingEnabledString == "true");
+        if (!fbIdReadingEnabled) {
+            adjustConfig->IsFbIdReadingEnabled = false;
+        }
+    }
+
 #if PLATFORM_ANDROID
     if (this->command->containsParameter(std::string("allowAppSetIdReading"))) {
         std::string allowAppSetIdReadingString = this->command->getFirstParameterValue(std::string("allowAppSetIdReading"));
@@ -399,6 +417,38 @@ void AdjustCommandExecutor::config() {
         bool appSetIdReadingEnabled = (appSetIdReadingEnabledString == "true");
         if (!appSetIdReadingEnabled) {
             adjustConfig->IsAppSetIdReadingEnabled = false;
+        }
+    }
+
+    if (this->command->containsParameter(std::string("googleAdIdReadingEnabled"))) {
+        std::string googleAdIdReadingEnabledString = this->command->getFirstParameterValue(std::string("googleAdIdReadingEnabled"));
+        bool googleAdIdReadingEnabled = (googleAdIdReadingEnabledString == "true");
+        if (!googleAdIdReadingEnabled) {
+            adjustConfig->IsGoogleAdIdReadingEnabled = false;
+        }
+    }
+
+    if (this->command->containsParameter(std::string("androidIdReadingEnabled"))) {
+        std::string androidIdReadingEnabledString = this->command->getFirstParameterValue(std::string("androidIdReadingEnabled"));
+        bool androidIdReadingEnabled = (androidIdReadingEnabledString == "true");
+        if (!androidIdReadingEnabled) {
+            adjustConfig->IsAndroidIdReadingEnabled = false;
+        }
+    }
+
+    if (this->command->containsParameter(std::string("fireAdIdReadingEnabled"))) {
+        std::string fireAdIdReadingEnabledString = this->command->getFirstParameterValue(std::string("fireAdIdReadingEnabled"));
+        bool fireAdIdReadingEnabled = (fireAdIdReadingEnabledString == "true");
+        if (!fireAdIdReadingEnabled) {
+            adjustConfig->IsFireAdIdReadingEnabled = false;
+        }
+    }
+
+    if (this->command->containsParameter(std::string("deviceIdsFromPluginsReadingEnabled"))) {
+        std::string deviceIdsFromPluginsReadingEnabledString = this->command->getFirstParameterValue(std::string("deviceIdsFromPluginsReadingEnabled"));
+        bool deviceIdsFromPluginsReadingEnabled = (deviceIdsFromPluginsReadingEnabledString == "true");
+        if (!deviceIdsFromPluginsReadingEnabled) {
+            adjustConfig->IsDeviceIdsFromPluginsReadingEnabled = false;
         }
     }
 #endif
@@ -480,6 +530,8 @@ void AdjustCommandExecutor::config() {
     persistentAdjustDelegates->OnEventSuccessDelegate.Clear();
     persistentAdjustDelegates->OnEventFailureDelegate.Clear();
     persistentAdjustDelegates->OnDeferredDeeplinkDelegate.Clear();
+    persistentAdjustDelegates->OnRemoteTriggerDelegate.Clear();
+    persistentAdjustDelegates->OnThirdPartySharingSettingsChangedDelegate.Clear();
 #if PLATFORM_IOS
     persistentAdjustDelegates->OnSkanConversionValueUpdatedDelegate.Clear();
 #endif
@@ -496,6 +548,8 @@ void AdjustCommandExecutor::config() {
     persistentTestDelegates->shouldSendEventFailureCallback = false;
     persistentTestDelegates->shouldSendDeferredDeeplinkCallback = false;
     persistentTestDelegates->shouldSendSkanCallback = false;
+    persistentTestDelegates->shouldSendRemoteTriggerCallback = false;
+    persistentTestDelegates->shouldSendThirdPartySharingSettingsChangedCallback = false;
     
     // register and activate attribution callback if attributionCallbackSendAll is present
     if (this->command->containsParameter(std::string("attributionCallbackSendAll"))) {
@@ -534,6 +588,18 @@ void AdjustCommandExecutor::config() {
         adjustConfig->IsDeferredDeeplinkOpeningEnabled = openDeeplink;
         persistentTestDelegates->shouldSendDeferredDeeplinkCallback = true;
         persistentAdjustDelegates->OnDeferredDeeplinkDelegate.AddDynamic(persistentTestDelegates, &UAdjustTestCommandExecutorDelegates::OnDeferredDeeplink);
+    }
+
+    // register and activate remote trigger callback if remoteTriggerCallback is present
+    if (this->command->containsParameter(std::string("remoteTriggerCallback"))) {
+        persistentTestDelegates->shouldSendRemoteTriggerCallback = true;
+        persistentAdjustDelegates->OnRemoteTriggerDelegate.AddDynamic(persistentTestDelegates, &UAdjustTestCommandExecutorDelegates::OnRemoteTrigger);
+    }
+
+    // register and activate third party sharing settings changed callback if thirdPartySharingSettingsChangedCallbackSendAll is present
+    if (this->command->containsParameter(std::string("thirdPartySharingSettingsChangedCallbackSendAll"))) {
+        persistentTestDelegates->shouldSendThirdPartySharingSettingsChangedCallback = true;
+        persistentAdjustDelegates->OnThirdPartySharingSettingsChangedDelegate.AddDynamic(persistentTestDelegates, &UAdjustTestCommandExecutorDelegates::OnThirdPartySharingSettingsChanged);
     }
     
 #if PLATFORM_IOS
@@ -1249,6 +1315,33 @@ void AdjustCommandExecutor::adidGetterWithTimeout() {
             FTCHARToUTF8 adidUTF8(*Adid);
             std::string adid(adidUTF8.Get(), adidUTF8.Length());
             TestLib::addInfoToSend(std::string("adid"), adid);
+        }
+        if (!testCallbackId.empty()) {
+            TestLib::addInfoToSend(std::string("test_callback_id"), testCallbackId);
+        }
+        TestLib::sendInfoToServer(localExtraPath);
+    });
+}
+
+void AdjustCommandExecutor::tpsSettingsGetter() {
+    std::string timeoutStr = this->command->getFirstParameterValue(std::string("timeout"));
+    int timeout = std::stoi(timeoutStr);
+    std::string testCallbackId = "";
+    if (this->command->containsParameter(std::string("testCallbackId"))) {
+        testCallbackId = this->command->getFirstParameterValue(std::string("testCallbackId"));
+    }
+    std::string localExtraPath = this->basePath;
+
+    UAdjust::GetThirdPartySharingSettingsWithTimeout(timeout, [testCallbackId, localExtraPath](const FAdjustThirdPartySharingResult& ThirdPartySharingResult) {
+        if (ThirdPartySharingResult.ThirdPartySharingSettingsJson.IsEmpty()) {
+#if PLATFORM_IOS
+            TestLib::addInfoToSend(std::string("third_party_sharing"), std::string("nil"));
+#elif PLATFORM_ANDROID
+            TestLib::addInfoToSend(std::string("third_party_sharing"), std::string("null"));
+#endif
+        } else {
+            FTCHARToUTF8 settingsUTF8(*ThirdPartySharingResult.ThirdPartySharingSettingsJson);
+            TestLib::addInfoToSend(std::string("third_party_sharing"), std::string(settingsUTF8.Get(), settingsUTF8.Length()));
         }
         if (!testCallbackId.empty()) {
             TestLib::addInfoToSend(std::string("test_callback_id"), testCallbackId);

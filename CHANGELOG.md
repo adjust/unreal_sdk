@@ -1,3 +1,20 @@
+### Version 5.8.0 (8th December 2026)
+#### Added
+- Added support for remote trigger callbacks. You can now receive remote trigger updates by binding the `OnRemoteTriggerDelegate` member of your `UAdjustDelegates` instance before calling `InitSdk`. Remote trigger payload is exposed as a JSON string in the `Payload` field of `FAdjustRemoteTrigger`.
+- Added `GetThirdPartySharingSettingsWithTimeout` method to the `UAdjust` API and `OnThirdPartySharingSettingsChangedDelegate` member to `UAdjustDelegates` for reading the current third-party-sharing settings from the Adjust backend and receiving updates when they change.
+- Added `IsDeviceIdsReadingEnabled` property to `FAdjustConfig` as an umbrella alternative to setting individual device ID disabling properties.
+- Added support for Samsung MAPS (Mobile Application Preload System).
+- Added support for sending parameters that identify preinstalled Android system apps.
+
+#### Changed
+- Updated the Adjust Signature library version to 5.8.0.
+
+#### Native SDKs
+- [Android@v5.8.1][android_sdk_v5.8.1]
+- [iOS@v5.8.2][ios_sdk_v5.8.2]
+
+---
+
 ### Version 5.5.0 (7th January 2026)
 #### Added
 - Added `GetAdidWithTimeout` method to the `UAdjust` API to allow retrieving the ADID with a specified timeout. If the value is not obtained in time, an empty string is returned via the callback.
@@ -144,6 +161,7 @@ If you are a current Adjust client and have questions about SDK v5, please email
 [android_sdk_v5.1.0]: https://github.com/adjust/android_sdk/tree/v5.1.0
 [android_sdk_v5.4.5]: https://github.com/adjust/android_sdk/tree/v5.4.5
 [android_sdk_v5.5.0]: https://github.com/adjust/android_sdk/tree/v5.5.0
+[android_sdk_v5.8.1]: https://github.com/adjust/android_sdk/tree/v5.8.1
 
 [ios_sdk_v4.17.1]: https://github.com/adjust/ios_sdk/tree/v4.17.1
 [ios_sdk_v4.18.3]: https://github.com/adjust/ios_sdk/tree/v4.18.3
@@ -153,3 +171,4 @@ If you are a current Adjust client and have questions about SDK v5, please email
 [ios_sdk_v5.1.0]: https://github.com/adjust/ios_sdk/tree/v5.1.0
 [ios_sdk_v5.4.6]: https://github.com/adjust/ios_sdk/tree/v5.4.6
 [ios_sdk_v5.5.1]: https://github.com/adjust/ios_sdk/tree/v5.5.1
+[ios_sdk_v5.8.2]: https://github.com/adjust/ios_sdk/tree/v5.8.2

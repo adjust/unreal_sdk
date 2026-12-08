@@ -35,6 +35,8 @@
 #import "IOS/Native/ADJStoreInfo.h"
 #import "IOS/Native/ADJPurchaseVerificationResult.h"
 #import "IOS/Native/ADJDeeplink.h"
+#import "IOS/Native/ADJRemoteTrigger.h"
+#import "IOS/Native/ADJThirdPartySharingResult.h"
 #import "IOS/Delegate/AdjustSdkDelegate.h"
 #elif PLATFORM_ANDROID
 #include "Android/AdjustJNI.h"
@@ -553,6 +555,63 @@ static void adjustPurchaseVerificationCallback(FAdjustPurchaseVerificationResult
     }
 }
 
+static void adjustRemoteTriggerCallback(FAdjustRemoteTrigger RemoteTrigger)
+{
+    for (TObjectIterator<UAdjustDelegates> Itr; Itr; ++Itr)
+    {
+        Itr->OnRemoteTriggerDelegate.Broadcast(RemoteTrigger);
+    }
+}
+
+static void adjustThirdPartySharingSettingsChangedCallback(FAdjustThirdPartySharingResult ThirdPartySharingResult)
+{
+    for (TObjectIterator<UAdjustDelegates> Itr; Itr; ++Itr)
+    {
+        Itr->OnThirdPartySharingSettingsChangedDelegate.Broadcast(ThirdPartySharingResult);
+    }
+}
+
+// the native SDKs add a parameter to their requests when a remote trigger listener is set,
+// so the listener is set only if the app has bound the remote trigger delegate before calling InitSdk
+static bool isRemoteTriggerDelegateBound()
+{
+    for (TObjectIterator<UAdjustDelegates> Itr; Itr; ++Itr)
+    {
+        if (Itr->OnRemoteTriggerDelegate.IsBound())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// third party sharing settings getter callbacks are stored per call,
+// so that each answer goes to the call that asked for it, even when the calls have different timeouts
+static FCriticalSection ThirdPartySharingSettingsCallbacksMutex;
+static TMap<int64, TFunction<void(const FAdjustThirdPartySharingResult&)>> ThirdPartySharingSettingsCallbacks;
+static int64 NextThirdPartySharingSettingsCallbackId = 1;
+
+static int64 storeThirdPartySharingSettingsCallback(TFunction<void(const FAdjustThirdPartySharingResult&)> Callback)
+{
+    FScopeLock Lock(&ThirdPartySharingSettingsCallbacksMutex);
+    int64 CallbackId = NextThirdPartySharingSettingsCallbackId++;
+    ThirdPartySharingSettingsCallbacks.Add(CallbackId, MoveTemp(Callback));
+    return CallbackId;
+}
+
+static void adjustThirdPartySharingSettingsGetterCallback(int64 CallbackId, FAdjustThirdPartySharingResult ThirdPartySharingResult)
+{
+    TFunction<void(const FAdjustThirdPartySharingResult&)> Callback;
+    {
+        FScopeLock Lock(&ThirdPartySharingSettingsCallbacksMutex);
+        ThirdPartySharingSettingsCallbacks.RemoveAndCopyValue(CallbackId, Callback);
+    }
+    if (Callback)
+    {
+        Callback(ThirdPartySharingResult);
+    }
+}
+
 void UAdjust::InitSdk(const FAdjustConfig& Config)
 {
 #if PLATFORM_IOS
@@ -616,7 +675,7 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
                                                  suppressLogLevel:allowSuppressLevel];
 
     // SDK prefix
-    [adjustConfig setSdkPrefix:@"unreal5.5.0"];
+    [adjustConfig setSdkPrefix:@"unreal5.8.0"];
 
     // log level
     [adjustConfig setLogLevel:logLevel];
@@ -630,6 +689,11 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
     [delegate setEventFailureCallback:adjustEventFailureCallback];
     [delegate setDeferredDeeplinkCallback:adjustDeferredDeeplinkCallback];
     [delegate setSkanConversionValueUpdatedCallback:adjustSkanConversionValueUpdatedCallback];
+    [delegate setThirdPartySharingSettingsChangedCallback:adjustThirdPartySharingSettingsChangedCallback];
+    if (isRemoteTriggerDelegateBound())
+    {
+        [delegate setRemoteTriggerCallback:adjustRemoteTriggerCallback];
+    }
     [delegate setShouldOpenDeferredDeeplink:Config.IsDeferredDeeplinkOpeningEnabled];
     adjustConfig.delegate = delegate;
 
@@ -667,6 +731,16 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
     // cost data in attribution
     if (Config.IsCostDataInAttributionEnabled == true) {
         [adjustConfig enableCostDataInAttribution];
+    }
+
+    // disable FB ID reading
+    if (Config.IsFbIdReadingEnabled == false) {
+        [adjustConfig disableFbIdReading];
+    }
+
+    // disable reading of all device IDs
+    if (Config.IsDeviceIdsReadingEnabled == false) {
+        [adjustConfig disableDeviceIdsReading];
     }
 
     // disable IDFA reading
@@ -809,7 +883,7 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
     Env->DeleteLocalRef(jEnvironment);
 
     // SDK prefix
-    const char* cstrSdkPrefix = "unreal5.5.0";
+    const char* cstrSdkPrefix = "unreal5.8.0";
     jstring jSdkPrefix = Env->NewStringUTF(cstrSdkPrefix);
     jmethodID jmidAdjustConfigSetSdkPrefix = Env->GetMethodID(jcslAdjustConfig, "setSdkPrefix", "(Ljava/lang/String;)V");
     Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigSetSdkPrefix, jSdkPrefix);
@@ -876,6 +950,27 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
     jobject joDeferredDeeplinkCallbackProxy = Env->NewObject(jcslUeDeferredDeeplinkCallback, jmidUeDeferredDeeplinkCallbackInit, FJavaWrapper::GameActivityThis, Config.IsDeferredDeeplinkOpeningEnabled);
     Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigSetDeferredDeeplinkCallback, joDeferredDeeplinkCallbackProxy);
     Env->DeleteLocalRef(joDeferredDeeplinkCallbackProxy);
+
+    // third party sharing settings changed callback
+    setThirdPartySharingSettingsChangedCallbackMethod(adjustThirdPartySharingSettingsChangedCallback);
+    jclass jcslUeThirdPartySharingSettingsChangedCallback = FAndroidApplication::FindJavaClass("com/epicgames/unreal/GameActivity$AdjustUeThirdPartySharingSettingsChangedCallback");
+    jmethodID jmidAdjustConfigSetThirdPartySharingSettingsChangedCallback = Env->GetMethodID(jcslAdjustConfig, "setOnThirdPartySharingSettingsChangedListener", "(Lcom/adjust/sdk/OnThirdPartySharingSettingsChangedListener;)V");
+    jmethodID jmidUeThirdPartySharingSettingsChangedCallbackInit = Env->GetMethodID(jcslUeThirdPartySharingSettingsChangedCallback, "<init>", "(Lcom/epicgames/unreal/GameActivity;)V");
+    jobject joThirdPartySharingSettingsChangedCallbackProxy = Env->NewObject(jcslUeThirdPartySharingSettingsChangedCallback, jmidUeThirdPartySharingSettingsChangedCallbackInit, FJavaWrapper::GameActivityThis);
+    Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigSetThirdPartySharingSettingsChangedCallback, joThirdPartySharingSettingsChangedCallbackProxy);
+    Env->DeleteLocalRef(joThirdPartySharingSettingsChangedCallbackProxy);
+
+    // remote trigger callback
+    if (isRemoteTriggerDelegateBound())
+    {
+        setRemoteTriggerCallbackMethod(adjustRemoteTriggerCallback);
+        jclass jcslUeRemoteTriggerCallback = FAndroidApplication::FindJavaClass("com/epicgames/unreal/GameActivity$AdjustUeRemoteTriggerCallback");
+        jmethodID jmidAdjustConfigSetRemoteTriggerCallback = Env->GetMethodID(jcslAdjustConfig, "setOnRemoteTriggerListener", "(Lcom/adjust/sdk/OnRemoteTriggerListener;)V");
+        jmethodID jmidUeRemoteTriggerCallbackInit = Env->GetMethodID(jcslUeRemoteTriggerCallback, "<init>", "(Lcom/epicgames/unreal/GameActivity;)V");
+        jobject joRemoteTriggerCallbackProxy = Env->NewObject(jcslUeRemoteTriggerCallback, jmidUeRemoteTriggerCallbackInit, FJavaWrapper::GameActivityThis);
+        Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigSetRemoteTriggerCallback, joRemoteTriggerCallbackProxy);
+        Env->DeleteLocalRef(joRemoteTriggerCallbackProxy);
+    }
 
     // default tracker
     if (!Config.DefaultTracker.IsEmpty())
@@ -1006,6 +1101,42 @@ void UAdjust::InitSdk(const FAdjustConfig& Config)
     if (Config.IsAppSetIdReadingEnabled == false) {
         jmethodID jmidAdjustConfigDisableAppSetIdReading = Env->GetMethodID(jcslAdjustConfig, "disableAppSetIdReading", "()V");
         Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigDisableAppSetIdReading);
+    }
+
+    // disable FB ID reading
+    if (Config.IsFbIdReadingEnabled == false) {
+        jmethodID jmidAdjustConfigDisableFbIdReading = Env->GetMethodID(jcslAdjustConfig, "disableFbIdReading", "()V");
+        Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigDisableFbIdReading);
+    }
+
+    // disable Google Advertising ID reading
+    if (Config.IsGoogleAdIdReadingEnabled == false) {
+        jmethodID jmidAdjustConfigDisableGoogleAdIdReading = Env->GetMethodID(jcslAdjustConfig, "disableGoogleAdIdReading", "()V");
+        Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigDisableGoogleAdIdReading);
+    }
+
+    // disable Android ID reading
+    if (Config.IsAndroidIdReadingEnabled == false) {
+        jmethodID jmidAdjustConfigDisableAndroidIdReading = Env->GetMethodID(jcslAdjustConfig, "disableAndroidIdReading", "()V");
+        Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigDisableAndroidIdReading);
+    }
+
+    // disable Fire Advertising ID reading
+    if (Config.IsFireAdIdReadingEnabled == false) {
+        jmethodID jmidAdjustConfigDisableFireAdIdReading = Env->GetMethodID(jcslAdjustConfig, "disableFireAdIdReading", "()V");
+        Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigDisableFireAdIdReading);
+    }
+
+    // disable reading of device IDs from plugins
+    if (Config.IsDeviceIdsFromPluginsReadingEnabled == false) {
+        jmethodID jmidAdjustConfigDisableDeviceIdsFromPluginsReading = Env->GetMethodID(jcslAdjustConfig, "disableDeviceIdsFromPluginsReading", "()V");
+        Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigDisableDeviceIdsFromPluginsReading);
+    }
+
+    // disable reading of all device IDs
+    if (Config.IsDeviceIdsReadingEnabled == false) {
+        jmethodID jmidAdjustConfigDisableDeviceIdsReading = Env->GetMethodID(jcslAdjustConfig, "disableDeviceIdsReading", "()V");
+        Env->CallVoidMethod(joAdjustConfig, jmidAdjustConfigDisableDeviceIdsReading);
     }
 
     // start SDK
@@ -1750,6 +1881,43 @@ void UAdjust::GetAttributionWithTimeout(int32 TimeoutInMilliseconds)
 #endif
 }
 
+void UAdjust::GetThirdPartySharingSettingsWithTimeout(int32 TimeoutInMilliseconds)
+{
+    GetThirdPartySharingSettingsWithTimeout(TimeoutInMilliseconds, [](const FAdjustThirdPartySharingResult& ThirdPartySharingResult) {
+        for (TObjectIterator<UAdjustDelegates> Itr; Itr; ++Itr)
+        {
+            Itr->OnThirdPartySharingSettingsGetterDelegate.Broadcast(ThirdPartySharingResult);
+        }
+    });
+}
+
+void UAdjust::GetThirdPartySharingSettingsWithTimeout(int32 TimeoutInMilliseconds, TFunction<void(const FAdjustThirdPartySharingResult&)> Callback)
+{
+#if PLATFORM_ANDROID
+    int64 CallbackId = storeThirdPartySharingSettingsCallback(MoveTemp(Callback));
+    setThirdPartySharingSettingsGetterCallbackMethod(adjustThirdPartySharingSettingsGetterCallback);
+    JNIEnv *Env = FAndroidApplication::GetJavaEnv();
+    jclass jcslAdjust = FAndroidApplication::FindJavaClass("com/adjust/sdk/Adjust");
+    jmethodID jmidAdjustGetThirdPartySharingSettingsWithTimeout = Env->GetStaticMethodID(jcslAdjust, "getThirdPartySharingSettingsWithTimeout", "(Landroid/content/Context;JLcom/adjust/sdk/OnThirdPartySharingSettingsReadListener;)V");
+    jclass jcslUeThirdPartySharingSettingsGetterCallback = FAndroidApplication::FindJavaClass("com/epicgames/unreal/GameActivity$AdjustUeThirdPartySharingSettingsGetterCallback");
+    jmethodID jmidUeThirdPartySharingSettingsGetterCallbackInit = Env->GetMethodID(jcslUeThirdPartySharingSettingsGetterCallback, "<init>", "(Lcom/epicgames/unreal/GameActivity;J)V");
+    jobject joThirdPartySharingSettingsGetterCallbackProxy = Env->NewObject(jcslUeThirdPartySharingSettingsGetterCallback, jmidUeThirdPartySharingSettingsGetterCallbackInit, FJavaWrapper::GameActivityThis, (jlong)CallbackId);
+    Env->CallStaticVoidMethod(jcslAdjust, jmidAdjustGetThirdPartySharingSettingsWithTimeout, FJavaWrapper::GameActivityThis, (jlong)TimeoutInMilliseconds, joThirdPartySharingSettingsGetterCallbackProxy);
+    Env->DeleteLocalRef(joThirdPartySharingSettingsGetterCallbackProxy);
+#elif PLATFORM_IOS
+    int64 CallbackId = storeThirdPartySharingSettingsCallback(MoveTemp(Callback));
+    [Adjust thirdPartySharingSettingsWithTimeout:TimeoutInMilliseconds completionHandler:^(ADJThirdPartySharingResult * _Nullable thirdPartySharingResult) {
+        FAdjustThirdPartySharingResult ueThirdPartySharingResult;
+        if (thirdPartySharingResult != nil && thirdPartySharingResult.thirdPartySharingSettingsJson != nil) {
+            ueThirdPartySharingResult.ThirdPartySharingSettingsJson = FString(UTF8_TO_TCHAR([thirdPartySharingResult.thirdPartySharingSettingsJson UTF8String]));
+        }
+        AsyncTask(ENamedThreads::GameThread, [CallbackId, ueThirdPartySharingResult]() {
+            adjustThirdPartySharingSettingsGetterCallback(CallbackId, ueThirdPartySharingResult);
+        });
+    }];
+#endif
+}
+
 void UAdjust::GetLastDeeplink()
 {
 #if PLATFORM_IOS
@@ -1780,7 +1948,7 @@ void UAdjust::GetSdkVersion()
 {
 #if PLATFORM_IOS
     FString Separator = FString(UTF8_TO_TCHAR("@"));
-    FString SdkPrefix = FString(UTF8_TO_TCHAR("unreal5.5.0"));
+    FString SdkPrefix = FString(UTF8_TO_TCHAR("unreal5.8.0"));
     [Adjust sdkVersionWithCompletionHandler:^(NSString * _Nullable sdkVersion) {
         FString fsSdkVersion = SdkPrefix + Separator + FString(UTF8_TO_TCHAR([sdkVersion UTF8String]));
         AsyncTask(ENamedThreads::GameThread, [fsSdkVersion]() {
@@ -1803,7 +1971,7 @@ void UAdjust::GetSdkVersion()
         return;
     }
     jmethodID jmidUeSdkVersionGetterCallbackInit = Env->GetMethodID(jcslUeSdkVersionGetterCallback, "<init>", "(Lcom/epicgames/unreal/GameActivity;Ljava/lang/String;)V");
-    jstring jSdkPrefix = Env->NewStringUTF("unreal5.5.0");
+    jstring jSdkPrefix = Env->NewStringUTF("unreal5.8.0");
     jobject joSdkVersionGetterCallbackProxy = Env->NewObject(jcslUeSdkVersionGetterCallback, jmidUeSdkVersionGetterCallbackInit, FJavaWrapper::GameActivityThis, jSdkPrefix);
     if (joSdkVersionGetterCallbackProxy == nullptr) {
         Env->DeleteLocalRef(jSdkPrefix);
@@ -3201,6 +3369,11 @@ void UAdjust::ClearAllCallbackQueues()
         FScopeLock Lock(&IsEnabledCallbackQueueMutex);
         TFunction<void(bool)> Dummy;
         while (IsEnabledCallbackQueue.Dequeue(Dummy)) {}
+    }
+
+    {
+        FScopeLock Lock(&ThirdPartySharingSettingsCallbacksMutex);
+        ThirdPartySharingSettingsCallbacks.Empty();
     }
     
 #if PLATFORM_IOS

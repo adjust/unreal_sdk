@@ -813,6 +813,72 @@ JNIEXPORT void JNICALL Java_com_epicgames_unreal_GameActivity_00024AdjustUeLinkR
     });
 }
 
+static FString jstringToFString(JNIEnv *env, jstring jString)
+{
+    FString fsString;
+    if (jString != nullptr)
+    {
+        const char *utfString = env->GetStringUTFChars(jString, nullptr);
+        if (utfString != nullptr)
+        {
+            fsString = FString(UTF8_TO_TCHAR(utfString));
+            env->ReleaseStringUTFChars(jString, utfString);
+        }
+    }
+    return fsString;
+}
+
+JNIEXPORT void JNICALL Java_com_epicgames_unreal_GameActivity_00024AdjustUeRemoteTriggerCallback_remoteTriggerReceived(
+    JNIEnv *env, jobject obj, jstring jLabel, jstring jPayload)
+{
+    FString label = jstringToFString(env, jLabel);
+    FString payload = jPayload != nullptr ? jstringToFString(env, jPayload) : FString(TEXT("{}"));
+
+    AsyncTask(ENamedThreads::GameThread, [label, payload]()
+    {
+        if (remoteTriggerCallbackMethod != nullptr)
+        {
+            FAdjustRemoteTrigger ueRemoteTrigger;
+            ueRemoteTrigger.Label = label;
+            ueRemoteTrigger.Payload = payload;
+            remoteTriggerCallbackMethod(ueRemoteTrigger);
+        }
+    });
+}
+
+JNIEXPORT void JNICALL Java_com_epicgames_unreal_GameActivity_00024AdjustUeThirdPartySharingSettingsChangedCallback_thirdPartySharingSettingsChanged(
+    JNIEnv *env, jobject obj, jstring jThirdPartySharingSettingsJson)
+{
+    FString thirdPartySharingSettingsJson = jstringToFString(env, jThirdPartySharingSettingsJson);
+
+    AsyncTask(ENamedThreads::GameThread, [thirdPartySharingSettingsJson]()
+    {
+        if (thirdPartySharingSettingsChangedCallbackMethod != nullptr)
+        {
+            FAdjustThirdPartySharingResult ueThirdPartySharingResult;
+            ueThirdPartySharingResult.ThirdPartySharingSettingsJson = thirdPartySharingSettingsJson;
+            thirdPartySharingSettingsChangedCallbackMethod(ueThirdPartySharingResult);
+        }
+    });
+}
+
+JNIEXPORT void JNICALL Java_com_epicgames_unreal_GameActivity_00024AdjustUeThirdPartySharingSettingsGetterCallback_thirdPartySharingSettingsRead(
+    JNIEnv *env, jobject obj, jstring jThirdPartySharingSettingsJson, jlong jCallbackId)
+{
+    FString thirdPartySharingSettingsJson = jstringToFString(env, jThirdPartySharingSettingsJson);
+    int64 callbackId = (int64)jCallbackId;
+
+    AsyncTask(ENamedThreads::GameThread, [thirdPartySharingSettingsJson, callbackId]()
+    {
+        if (thirdPartySharingSettingsGetterCallbackMethod != nullptr)
+        {
+            FAdjustThirdPartySharingResult ueThirdPartySharingResult;
+            ueThirdPartySharingResult.ThirdPartySharingSettingsJson = thirdPartySharingSettingsJson;
+            thirdPartySharingSettingsGetterCallbackMethod(callbackId, ueThirdPartySharingResult);
+        }
+    });
+}
+
 void setAttributionCallbackMethod(void (*callbackMethod)(FAdjustAttribution Attribution))
 {
     if (NULL == attributionCallbackMethod)
@@ -909,6 +975,27 @@ void setAmazonAdIdGetterCallbackMethod(void (*callbackMethod)(FString AmazonAdId
 void setPurchaseVerificationCallbackMethod(void (*callbackMethod)(FAdjustPurchaseVerificationResult VerificationResult))
 {
     purchaseVerificationCallbackMethod = callbackMethod;
+}
+
+void setRemoteTriggerCallbackMethod(void (*callbackMethod)(FAdjustRemoteTrigger RemoteTrigger))
+{
+    if (NULL == remoteTriggerCallbackMethod)
+    {
+        remoteTriggerCallbackMethod = callbackMethod;
+    }
+}
+
+void setThirdPartySharingSettingsChangedCallbackMethod(void (*callbackMethod)(FAdjustThirdPartySharingResult ThirdPartySharingResult))
+{
+    if (NULL == thirdPartySharingSettingsChangedCallbackMethod)
+    {
+        thirdPartySharingSettingsChangedCallbackMethod = callbackMethod;
+    }
+}
+
+void setThirdPartySharingSettingsGetterCallbackMethod(void (*callbackMethod)(int64 CallbackId, FAdjustThirdPartySharingResult ThirdPartySharingResult))
+{
+    thirdPartySharingSettingsGetterCallbackMethod = callbackMethod;
 }
 
 #endif

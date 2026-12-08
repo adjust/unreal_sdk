@@ -15,6 +15,8 @@
 @class ADJSessionSuccess;
 @class ADJSessionFailure;
 @class ADJStoreInfo;
+@class ADJRemoteTrigger;
+@class ADJThirdPartySharingResult;
 typedef NS_ENUM(NSUInteger, ADJLogLevel);
 
 #pragma mark - AdjustDelegate methods
@@ -34,6 +36,15 @@ typedef NS_ENUM(NSUInteger, ADJLogLevel);
  * @note See ADJAttribution for details.
  */
 - (void)adjustAttributionChanged:(nullable ADJAttribution *)attribution;
+
+/**
+ * @brief Optional delegate method that gets called when the third party sharing settings changed.
+ *
+ * @param thirdPartySharingResult The third party sharing settings information.
+ *
+ * @note See ADJThirdPartySharingResult for details.
+ */
+- (void)adjustThirdPartySharingSettingsChanged:(nullable ADJThirdPartySharingResult *)thirdPartySharingResult;
 
 /**
  * @brief Optional delegate method that gets called when an event is tracked with success.
@@ -95,6 +106,17 @@ typedef NS_ENUM(NSUInteger, ADJLogLevel);
  */
 - (void)adjustSkanUpdatedWithConversionData:(nonnull NSDictionary<NSString *, NSString *> *)data;
 
+/**
+ * @brief Optional delegate method that gets called when a remote trigger is received from the backend.
+ *        Remote triggers can arrive on any response from the backend and will be processed immediately.
+ *        The SDK triggers one callback per item in the remote_triggers array, in the order received.
+ *
+ * @param remoteTrigger The remote trigger object containing label and payload.
+ *
+ * @note See ADJRemoteTrigger for details.
+ */
+- (void)adjustRemoteTriggerReceived:(nonnull ADJRemoteTrigger *)remoteTrigger;
+
 @end
 
 /**
@@ -141,6 +163,13 @@ typedef NS_ENUM(NSUInteger, ADJLogLevel);
  * @note It is enabled by default.
  */
 @property (nonatomic, readonly) BOOL isIdfvReadingEnabled;
+
+/**
+ * @brief Indicator of whether reading of FB ID is enabled or not.
+ *
+ * @note It is enabled by default.
+ */
+@property (nonatomic, readonly) BOOL isFbIdReadingEnabled;
 
 /**
  * @brief Indicator of whether SKAdNetwork (SKAN) attribution is enabled or not.
@@ -323,6 +352,19 @@ typedef NS_ENUM(NSUInteger, ADJLogLevel);
  * @brief A method for disabling the reading of IDFV parameter.
  */
 - (void)disableIdfvReading;
+
+/**
+ * @brief A method for disabling the reading of the FB ID.
+ */
+- (void)disableFbIdReading;
+
+/**
+ * @brief A method for disabling the reading of all the device IDs read by the SDK.
+ *
+ * @note Convenience method with the same effect as invoking disableIdfaReading,
+ *       disableIdfvReading and disableFbIdReading.
+ */
+- (void)disableDeviceIdsReading;
 
 /**
  * @brief A method for disabling SKAdNetwork (SKAN) attribution.

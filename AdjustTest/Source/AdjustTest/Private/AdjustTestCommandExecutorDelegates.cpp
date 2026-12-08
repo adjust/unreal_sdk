@@ -335,3 +335,32 @@ void UAdjustTestCommandExecutorDelegates::OnDeferredDeeplink(const FString& Deep
         TestLib::sendInfoToServer(std::string(TCHAR_TO_UTF8(*basePathToUse)));
     }
 }
+
+void UAdjustTestCommandExecutorDelegates::OnRemoteTrigger(const FAdjustRemoteTrigger& RemoteTrigger)
+{
+    // only send if this callback should be active for current test
+    if (!shouldSendRemoteTriggerCallback) {
+        return;
+    }
+
+    TestLib::addInfoToSend(std::string("label"), std::string(TCHAR_TO_UTF8(*RemoteTrigger.Label)));
+    TestLib::addInfoToSend(std::string("payload"), std::string(TCHAR_TO_UTF8(*RemoteTrigger.Payload)));
+    FString basePathToUse = localBasePath;
+    if (!basePathToUse.IsEmpty()) {
+        TestLib::sendInfoToServer(std::string(TCHAR_TO_UTF8(*basePathToUse)));
+    }
+}
+
+void UAdjustTestCommandExecutorDelegates::OnThirdPartySharingSettingsChanged(const FAdjustThirdPartySharingResult& ThirdPartySharingResult)
+{
+    // only send if this callback should be active for current test
+    if (!shouldSendThirdPartySharingSettingsChangedCallback) {
+        return;
+    }
+
+    TestLib::addInfoToSend(std::string("third_party_sharing_settings"), std::string(TCHAR_TO_UTF8(*ThirdPartySharingResult.ThirdPartySharingSettingsJson)));
+    FString basePathToUse = localBasePath;
+    if (!basePathToUse.IsEmpty()) {
+        TestLib::sendInfoToServer(std::string(TCHAR_TO_UTF8(*basePathToUse)));
+    }
+}

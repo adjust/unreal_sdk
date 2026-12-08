@@ -5,7 +5,7 @@
         <copyFile src="$S(PluginDir)/Private/libs/adjust-test-options.jar" dst="$S(BuildDir)/libs/adjust-test-options.jar"/>
         <copyFile src="$S(PluginDir)/Private/libs/adjust-test-library.jar" dst="$S(BuildDir)/libs/adjust-test-library.jar"/>
         <copyFile src="$S(PluginDir)/Private/libs/gson-2.8.6.jar" dst="$S(BuildDir)/libs/gson-2.8.6.jar"/>
-        <copyFile src="$S(PluginDir)/Private/libs/Java-WebSocket-1.4.0.jar" dst="$S(BuildDir)/libs/Java-WebSocket-1.4.0.jar"/>
+        <copyFile src="$S(PluginDir)/Private/libs/Java-WebSocket-1.5.1.jar" dst="$S(BuildDir)/libs/Java-WebSocket-1.5.1.jar"/>
         <copyFile src="$S(PluginDir)/Private/libs/slf4j-api-1.7.30.jar" dst="$S(BuildDir)/libs/slf4j-api-1.7.30.jar"/>
         <copyFile src="$S(PluginDir)/Private/libs/slf4j-simple-1.7.30.jar" dst="$S(BuildDir)/libs/slf4j-simple-1.7.30.jar"/>
     </resourceCopies>
@@ -19,7 +19,7 @@
                 implementation files('../../libs/adjust-test-options.jar')
                 implementation files('../../libs/adjust-test-library.jar')
                 implementation files('../../libs/gson-2.8.6.jar')
-                implementation files('../../libs/Java-WebSocket-1.4.0.jar')
+                implementation files('../../libs/Java-WebSocket-1.5.1.jar')
                 implementation files('../../libs/slf4j-api-1.7.30.jar')
                 implementation files('../../libs/slf4j-simple-1.7.30.jar')
             }

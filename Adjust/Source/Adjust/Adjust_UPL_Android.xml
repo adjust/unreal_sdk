@@ -8,7 +8,7 @@
             }
             dependencies {
                 implementation 'com.android.installreferrer:installreferrer:2.2'
-                implementation 'com.adjust.sdk:adjust-android:5.5.0'
+                implementation 'com.adjust.sdk:adjust-android:5.8.1'
             }
             android {
                 compileOptions {
@@ -42,6 +42,9 @@
             -keep public class com.epicgames.unreal.GameActivity$AdjustUeAmazonAdIdGetterCallback { *; }
             -keep public class com.epicgames.unreal.GameActivity$AdjustUePurchaseVerificationCallback { *; }
             -keep public class com.epicgames.unreal.GameActivity$AdjustUeLinkResolutionCallback { *; }
+            -keep public class com.epicgames.unreal.GameActivity$AdjustUeRemoteTriggerCallback { *; }
+            -keep public class com.epicgames.unreal.GameActivity$AdjustUeThirdPartySharingSettingsChangedCallback { *; }
+            -keep public class com.epicgames.unreal.GameActivity$AdjustUeThirdPartySharingSettingsGetterCallback { *; }
         </insert>
     </proguardAdditions>
 
@@ -247,6 +250,46 @@
                     } else {
                         resolvedLinkCallback("");
                     }
+                }
+            }
+
+            public class AdjustUeRemoteTriggerCallback implements OnRemoteTriggerListener {
+                public native void remoteTriggerReceived(String label, String payload);
+
+                public AdjustUeRemoteTriggerCallback() {}
+
+                @Override
+                public void onRemoteTrigger(AdjustRemoteTrigger remoteTrigger) {
+                    if (remoteTrigger == null) {
+                        return;
+                    }
+                    String payload = remoteTrigger.getPayload() != null ? remoteTrigger.getPayload().toString() : "{}";
+                    remoteTriggerReceived(remoteTrigger.getLabel(), payload);
+                }
+            }
+
+            public class AdjustUeThirdPartySharingSettingsChangedCallback implements OnThirdPartySharingSettingsChangedListener {
+                public native void thirdPartySharingSettingsChanged(String thirdPartySharingSettingsJson);
+
+                public AdjustUeThirdPartySharingSettingsChangedCallback() {}
+
+                @Override
+                public void onThirdPartySharingSettingsChanged(AdjustThirdPartySharingResult thirdPartySharingResult) {
+                    thirdPartySharingSettingsChanged(thirdPartySharingResult != null ? thirdPartySharingResult.getThirdPartySharingSettingsJson() : null);
+                }
+            }
+
+            public class AdjustUeThirdPartySharingSettingsGetterCallback implements OnThirdPartySharingSettingsReadListener {
+                private long callbackId;
+                public native void thirdPartySharingSettingsRead(String thirdPartySharingSettingsJson, long callbackId);
+
+                public AdjustUeThirdPartySharingSettingsGetterCallback(long callbackId) {
+                    this.callbackId = callbackId;
+                }
+
+                @Override
+                public void onThirdPartySharingSettingsRead(AdjustThirdPartySharingResult thirdPartySharingResult) {
+                    thirdPartySharingSettingsRead(thirdPartySharingResult != null ? thirdPartySharingResult.getThirdPartySharingSettingsJson() : null, this.callbackId);
                 }
             }
             // End Adjust gameActivityClassAdditions
