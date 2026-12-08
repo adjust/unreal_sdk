@@ -41,7 +41,7 @@ public class AdjustTest : ModuleRules
                 "adjust-test-options.jar",
                 "adjust-test-library.jar",
                 "gson-2.8.6.jar",
-                "Java-WebSocket-1.4.0.jar",
+                "Java-WebSocket-1.5.1.jar",
                 "slf4j-api-1.7.30.jar",
                 "slf4j-simple-1.7.30.jar"
             };
