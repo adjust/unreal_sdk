@@ -1,0 +1,27 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.8",
+    "Category": "",
+    "Description": "Adjust SDK test app",
+    "Modules": [
+        {
+            "Name": "AdjustTestApp",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ],
+    "Plugins": [
+        {
+            "Name": "Adjust",
+            "Enabled": true
+        },
+        {
+            "Name": "AdjustTest",
+            "Enabled": true
+        }
+    ],
+    "TargetPlatforms": [
+        "Android",
+        "IOS"
+    ]
+}
