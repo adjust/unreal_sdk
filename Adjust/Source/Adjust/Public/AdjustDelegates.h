@@ -43,6 +43,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLinkResolutionDelegate, const FSt
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSdkVersionGetterDelegate, const FString&, SdkVersion);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPurchaseVerificationFinishedDelegate, const FAdjustPurchaseVerificationResult&, VerificationResult);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnThirdPartySharingSettingsGetterDelegate, const FAdjustThirdPartySharingResult&, ThirdPartySharingResult);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnExternalUserIdGetterDelegate, const FString&, ExternalUserId);
 // one-time ios delegates
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIdfaGetterDelegate, const FString&, Idfa);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIdfvGetterDelegate, const FString&, Idfv);
@@ -122,6 +123,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
     FOnThirdPartySharingSettingsGetterDelegate OnThirdPartySharingSettingsGetterDelegate;
+
+    UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = Adjust)
+    FOnExternalUserIdGetterDelegate OnExternalUserIdGetterDelegate;
 
     // one-time ios delegates
 

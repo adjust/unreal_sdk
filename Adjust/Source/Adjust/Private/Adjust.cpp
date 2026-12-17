@@ -612,6 +612,32 @@ static void adjustThirdPartySharingSettingsGetterCallback(int64 CallbackId, FAdj
     }
 }
 
+// external user ID getter callbacks are stored per call, so that each answer goes to the call that asked for it
+static FCriticalSection ExternalUserIdCallbacksMutex;
+static TMap<int64, TFunction<void(const FString&)>> ExternalUserIdCallbacks;
+static int64 NextExternalUserIdCallbackId = 1;
+
+static int64 storeExternalUserIdCallback(TFunction<void(const FString&)> Callback)
+{
+    FScopeLock Lock(&ExternalUserIdCallbacksMutex);
+    int64 CallbackId = NextExternalUserIdCallbackId++;
+    ExternalUserIdCallbacks.Add(CallbackId, MoveTemp(Callback));
+    return CallbackId;
+}
+
+static void adjustExternalUserIdGetterCallback(int64 CallbackId, FString ExternalUserId)
+{
+    TFunction<void(const FString&)> Callback;
+    {
+        FScopeLock Lock(&ExternalUserIdCallbacksMutex);
+        ExternalUserIdCallbacks.RemoveAndCopyValue(CallbackId, Callback);
+    }
+    if (Callback)
+    {
+        Callback(ExternalUserId);
+    }
+}
+
 void UAdjust::InitSdk(const FAdjustConfig& Config)
 {
 #if PLATFORM_IOS
@@ -2035,6 +2061,71 @@ void UAdjust::SetExternalDeviceIdInDelay(const FString& ExternalDeviceId)
 #endif
 }
 
+void UAdjust::SetExternalUserId(const FString& ExternalUserId)
+{
+#if PLATFORM_IOS
+    CFStringRef cfstrExternalUserId = FPlatformString::TCHARToCFString(*ExternalUserId);
+    NSString *strExternalUserId = (NSString *)cfstrExternalUserId;
+    [Adjust setExternalUserId:strExternalUserId];
+#elif PLATFORM_ANDROID
+    JNIEnv *Env = FAndroidApplication::GetJavaEnv();
+    jclass jcslAdjust = FAndroidApplication::FindJavaClass("com/adjust/sdk/Adjust");
+    jmethodID jmidAdjustSetExternalUserId = Env->GetStaticMethodID(jcslAdjust, "setExternalUserId", "(Ljava/lang/String;Landroid/content/Context;)V");
+    jstring jExternalUserId = Env->NewStringUTF(TCHAR_TO_UTF8(*ExternalUserId));
+    Env->CallStaticVoidMethod(jcslAdjust, jmidAdjustSetExternalUserId, jExternalUserId, FJavaWrapper::GameActivityThis);
+    Env->DeleteLocalRef(jExternalUserId);
+#endif
+}
+
+void UAdjust::GetExternalUserId()
+{
+    GetExternalUserId([](const FString& ExternalUserId) {
+        for (TObjectIterator<UAdjustDelegates> Itr; Itr; ++Itr)
+        {
+            Itr->OnExternalUserIdGetterDelegate.Broadcast(ExternalUserId);
+        }
+    });
+}
+
+void UAdjust::GetExternalUserId(TFunction<void(const FString&)> Callback)
+{
+#if PLATFORM_ANDROID
+    int64 CallbackId = storeExternalUserIdCallback(MoveTemp(Callback));
+    setExternalUserIdGetterCallbackMethod(adjustExternalUserIdGetterCallback);
+    JNIEnv *Env = FAndroidApplication::GetJavaEnv();
+    jclass jcslAdjust = FAndroidApplication::FindJavaClass("com/adjust/sdk/Adjust");
+    jmethodID jmidAdjustGetExternalUserId = Env->GetStaticMethodID(jcslAdjust, "getExternalUserId", "(Landroid/content/Context;Lcom/adjust/sdk/OnExternalUserIdReadListener;)V");
+    jclass jcslUeExternalUserIdGetterCallback = FAndroidApplication::FindJavaClass("com/epicgames/unreal/GameActivity$AdjustUeExternalUserIdGetterCallback");
+    jmethodID jmidUeExternalUserIdGetterCallbackInit = Env->GetMethodID(jcslUeExternalUserIdGetterCallback, "<init>", "(Lcom/epicgames/unreal/GameActivity;J)V");
+    jobject joExternalUserIdGetterCallbackProxy = Env->NewObject(jcslUeExternalUserIdGetterCallback, jmidUeExternalUserIdGetterCallbackInit, FJavaWrapper::GameActivityThis, (jlong)CallbackId);
+    Env->CallStaticVoidMethod(jcslAdjust, jmidAdjustGetExternalUserId, FJavaWrapper::GameActivityThis, joExternalUserIdGetterCallbackProxy);
+    Env->DeleteLocalRef(joExternalUserIdGetterCallbackProxy);
+#elif PLATFORM_IOS
+    int64 CallbackId = storeExternalUserIdCallback(MoveTemp(Callback));
+    [Adjust externalUserIdWithCompletionHandler:^(NSString * _Nullable externalUserId) {
+        FString ueExternalUserId;
+        if (externalUserId != nil) {
+            ueExternalUserId = FString(UTF8_TO_TCHAR([externalUserId UTF8String]));
+        }
+        AsyncTask(ENamedThreads::GameThread, [CallbackId, ueExternalUserId]() {
+            adjustExternalUserIdGetterCallback(CallbackId, ueExternalUserId);
+        });
+    }];
+#endif
+}
+
+void UAdjust::RemoveExternalUserId()
+{
+#if PLATFORM_IOS
+    [Adjust removeExternalUserId];
+#elif PLATFORM_ANDROID
+    JNIEnv *Env = FAndroidApplication::GetJavaEnv();
+    jclass jcslAdjust = FAndroidApplication::FindJavaClass("com/adjust/sdk/Adjust");
+    jmethodID jmidAdjustRemoveExternalUserId = Env->GetStaticMethodID(jcslAdjust, "removeExternalUserId", "(Landroid/content/Context;)V");
+    Env->CallStaticVoidMethod(jcslAdjust, jmidAdjustRemoveExternalUserId, FJavaWrapper::GameActivityThis);
+#endif
+}
+
 void UAdjust::AddGlobalCallbackParameter(const FString& Key, const FString& Value)
 {
 #if PLATFORM_IOS
@@ -3374,6 +3465,11 @@ void UAdjust::ClearAllCallbackQueues()
     {
         FScopeLock Lock(&ThirdPartySharingSettingsCallbacksMutex);
         ThirdPartySharingSettingsCallbacks.Empty();
+    }
+
+    {
+        FScopeLock Lock(&ExternalUserIdCallbacksMutex);
+        ExternalUserIdCallbacks.Empty();
     }
     
 #if PLATFORM_IOS
