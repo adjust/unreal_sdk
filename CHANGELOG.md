@@ -1,3 +1,13 @@
+### Version 5.9.0 (17th December 2026)
+#### Added
+- Added support for external user ID, a custom value that you can assign to a user. You can set, read and remove it by calling the `SetExternalUserId`, `GetExternalUserId` and `RemoveExternalUserId` methods of the `UAdjust` API.
+
+#### Native SDKs
+- [Android@v5.9.0][android_sdk_v5.9.0]
+- [iOS@v5.9.0][ios_sdk_v5.9.0]
+
+---
+
 ### Version 5.8.0 (8th December 2026)
 #### Added
 - Added support for remote trigger callbacks. You can now receive remote trigger updates by binding the `OnRemoteTriggerDelegate` member of your `UAdjustDelegates` instance before calling `InitSdk`. Remote trigger payload is exposed as a JSON string in the `Payload` field of `FAdjustRemoteTrigger`.
@@ -162,6 +172,7 @@ If you are a current Adjust client and have questions about SDK v5, please email
 [android_sdk_v5.4.5]: https://github.com/adjust/android_sdk/tree/v5.4.5
 [android_sdk_v5.5.0]: https://github.com/adjust/android_sdk/tree/v5.5.0
 [android_sdk_v5.8.1]: https://github.com/adjust/android_sdk/tree/v5.8.1
+[android_sdk_v5.9.0]: https://github.com/adjust/android_sdk/tree/v5.9.0
 
 [ios_sdk_v4.17.1]: https://github.com/adjust/ios_sdk/tree/v4.17.1
 [ios_sdk_v4.18.3]: https://github.com/adjust/ios_sdk/tree/v4.18.3
@@ -172,3 +183,4 @@ If you are a current Adjust client and have questions about SDK v5, please email
 [ios_sdk_v5.4.6]: https://github.com/adjust/ios_sdk/tree/v5.4.6
 [ios_sdk_v5.5.1]: https://github.com/adjust/ios_sdk/tree/v5.5.1
 [ios_sdk_v5.8.2]: https://github.com/adjust/ios_sdk/tree/v5.8.2
+[ios_sdk_v5.9.0]: https://github.com/adjust/ios_sdk/tree/v5.9.0
