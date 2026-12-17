@@ -84,6 +84,7 @@ This is the Unreal Engine SDK of Adjust™. You can read more about Adjust™ at
    * [Offline mode](#offline-mode)
    * [Sending from background](#background-sending)
    * [External device ID](#external-device-id)
+   * [External user ID](#external-user-id)
    * [Push token](#push-token)
    * [Disable AdServices information reading](#disable-ad-services)
    * [First session delay](#first-session-delay)
@@ -1751,6 +1752,41 @@ If you want to use the external device ID in your business analytics, you can pa
 
 You can import existing external device IDs into Adjust. This ensures that the backend matches future data to your existing device records. If you want to do this, please contact your Adjust representative.
 
+### <a id="external-user-id"></a>External user ID
+
+An external user ID is a custom value that you can assign to a user. To set it, call the `SetExternalUserId` method of the `UAdjust` class. The value is stored on the device and sent to Adjust with every package until you remove it. It can't be empty.
+
+```cpp
+UFUNCTION(BlueprintCallable, Category = "Adjust")
+static void SetExternalUserId(const FString& ExternalUserId);
+```
+
+> **Important**: Make sure this ID is **unique for each user**.
+
+To read the stored value, call the `GetExternalUserId` method. The callback gets an empty string if the external user ID was never set or was removed.
+
+```cpp
+// C++-only method with lambda callback
+static void GetExternalUserId(TFunction<void(const FString&)> Callback);
+```
+
+**Example usage:**
+
+```cpp
+UAdjust::SetExternalUserId(TEXT("user_1"));
+
+UAdjust::GetExternalUserId([](const FString& ExternalUserId) {
+    UE_LOG(LogTemp, Log, TEXT("External user ID: %s"), *ExternalUserId);
+});
+```
+
+To remove the stored value, for example when the user logs out, call the `RemoveExternalUserId` method:
+
+```cpp
+UFUNCTION(BlueprintCallable, Category = "Adjust")
+static void RemoveExternalUserId();
+```
+
 ### <a id="push-token"></a>Push token
 
 To send us the push notification token, add the following call to Adjust **whenever you get your token in the app or when it gets updated**:
@@ -2188,6 +2224,7 @@ The getter methods with a lambda callback described above are C++ only. Each of 
 | `GetAdid`, `GetAdidWithTimeout`                                        | `OnAdidGetterDelegate`                        |
 | `GetAttribution`, `GetAttributionWithTimeout`                          | `OnAttributionGetterDelegate`                 |
 | `GetThirdPartySharingSettingsWithTimeout`                              | `OnThirdPartySharingSettingsGetterDelegate`   |
+| `GetExternalUserId`                                                    | `OnExternalUserIdGetterDelegate`              |
 | `GetLastDeeplink`                                                      | `OnLastDeeplinkGetterDelegate`                |
 | `ProcessAndResolveDeeplink`                                            | `OnDeeplinkResolutionDelegate`                |
 | `ResolveLink`                                                          | `OnLinkResolutionDelegate`                    |
