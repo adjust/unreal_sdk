@@ -82,6 +82,9 @@ private:
     void coppaComplianceInDelay();
     void playStoreKidsComplianceInDelay();
     void externalDeviceIdInDelay();
+    void setExternalUserId();
+    void removeExternalUserId();
+    void externalUserIdGetter();
 public:
     static const std::string TAG;
     AdjustCommandExecutor(const std::string& urlOverwrite);
