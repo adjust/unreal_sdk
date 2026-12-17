@@ -879,6 +879,21 @@ JNIEXPORT void JNICALL Java_com_epicgames_unreal_GameActivity_00024AdjustUeThird
     });
 }
 
+JNIEXPORT void JNICALL Java_com_epicgames_unreal_GameActivity_00024AdjustUeExternalUserIdGetterCallback_externalUserIdRead(
+    JNIEnv *env, jobject obj, jstring jExternalUserId, jlong jCallbackId)
+{
+    FString externalUserId = jstringToFString(env, jExternalUserId);
+    int64 callbackId = (int64)jCallbackId;
+
+    AsyncTask(ENamedThreads::GameThread, [externalUserId, callbackId]()
+    {
+        if (externalUserIdGetterCallbackMethod != nullptr)
+        {
+            externalUserIdGetterCallbackMethod(callbackId, externalUserId);
+        }
+    });
+}
+
 void setAttributionCallbackMethod(void (*callbackMethod)(FAdjustAttribution Attribution))
 {
     if (NULL == attributionCallbackMethod)
@@ -996,6 +1011,11 @@ void setThirdPartySharingSettingsChangedCallbackMethod(void (*callbackMethod)(FA
 void setThirdPartySharingSettingsGetterCallbackMethod(void (*callbackMethod)(int64 CallbackId, FAdjustThirdPartySharingResult ThirdPartySharingResult))
 {
     thirdPartySharingSettingsGetterCallbackMethod = callbackMethod;
+}
+
+void setExternalUserIdGetterCallbackMethod(void (*callbackMethod)(int64 CallbackId, FString ExternalUserId))
+{
+    externalUserIdGetterCallbackMethod = callbackMethod;
 }
 
 #endif

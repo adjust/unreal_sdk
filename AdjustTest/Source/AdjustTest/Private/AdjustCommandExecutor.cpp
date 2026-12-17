@@ -123,6 +123,12 @@ void AdjustCommandExecutor::executeCommand(Command *cmd) {
         this->playStoreKidsComplianceInDelay();
     } else if (cmd->methodName == "externalDeviceIdInDelay") {
         this->externalDeviceIdInDelay();
+    } else if (cmd->methodName == "setExternalUserId") {
+        this->setExternalUserId();
+    } else if (cmd->methodName == "removeExternalUserId") {
+        this->removeExternalUserId();
+    } else if (cmd->methodName == "externalUserIdGetter") {
+        this->externalUserIdGetter();
     } else if (cmd->methodName == "lastDeeplinkGetter") {
         this->lastDeeplinkGetter();
     }
@@ -1599,4 +1605,41 @@ void AdjustCommandExecutor::playStoreKidsComplianceInDelay() {
 void AdjustCommandExecutor::externalDeviceIdInDelay() {
     std::string externalDeviceId = this->command->getFirstParameterValue(std::string("externalDeviceId"));
     UAdjust::SetExternalDeviceIdInDelay(FString(UTF8_TO_TCHAR(externalDeviceId.c_str())));
+}
+
+void AdjustCommandExecutor::setExternalUserId() {
+    std::string externalUserId = "";
+    if (this->command->containsParameter(std::string("externalUserId"))) {
+        externalUserId = this->command->getFirstParameterValue(std::string("externalUserId"));
+    }
+    UAdjust::SetExternalUserId(FString(UTF8_TO_TCHAR(externalUserId.c_str())));
+}
+
+void AdjustCommandExecutor::removeExternalUserId() {
+    UAdjust::RemoveExternalUserId();
+}
+
+void AdjustCommandExecutor::externalUserIdGetter() {
+    std::string testCallbackId = "";
+    if (this->command->containsParameter(std::string("testCallbackId"))) {
+        testCallbackId = this->command->getFirstParameterValue(std::string("testCallbackId"));
+    }
+    std::string localExtraPath = this->basePath;
+
+    UAdjust::GetExternalUserId([testCallbackId, localExtraPath](const FString& ExternalUserId) {
+        if (ExternalUserId.IsEmpty()) {
+#if PLATFORM_IOS
+            TestLib::addInfoToSend(std::string("external_user_id"), std::string("nil"));
+#elif PLATFORM_ANDROID
+            TestLib::addInfoToSend(std::string("external_user_id"), std::string("null"));
+#endif
+        } else {
+            FTCHARToUTF8 externalUserIdUTF8(*ExternalUserId);
+            TestLib::addInfoToSend(std::string("external_user_id"), std::string(externalUserIdUTF8.Get(), externalUserIdUTF8.Length()));
+        }
+        if (!testCallbackId.empty()) {
+            TestLib::addInfoToSend(std::string("test_callback_id"), testCallbackId);
+        }
+        TestLib::sendInfoToServer(localExtraPath);
+    });
 }
